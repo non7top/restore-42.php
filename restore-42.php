@@ -3526,7 +3526,7 @@ function renderDevModeStatus(scan) {
 
 async function toggleDevMode() {
   if (!fwData.root) return;
-  if (!confirm('Toggle Bitrix developer mode (main.update_devsrv)?\n\nBitrix's own documentation states this is tracked by their license servers and using it on a live production site is against license terms - only do this on a genuine dev/staging copy.\n\nContinue?')) return;
+  if (!confirm('Toggle Bitrix developer mode (main.update_devsrv)?\n\nBitrix\'s own documentation states this is tracked by their license servers and using it on a live production site is against license terms - only do this on a genuine dev/staging copy.\n\nContinue?')) return;
   const badge = document.getElementById('devmode-badge');
   badge.textContent = 'Toggling…';
   const r = await post('bitrix_toggle_devmode', {dir: fwData.root});
