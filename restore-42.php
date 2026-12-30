@@ -1492,6 +1492,8 @@ async function uploadFile(file) {
       break;
     }
     if (!resp.ok) { failed = true; failReason = `Server error ${resp.status}`; break; }
+    const res = await resp.json().catch(() => null);
+    if (!res?.ok) { failed = true; failReason = res?.error || 'Bad server response'; break; }
     bytesDone += Math.min(CHUNK, file.size - c * CHUNK);
     lastPct = Math.round((c + 1) / chunks * 100);
     const elapsed = (Date.now() - started) / 1000 || 0.001;
