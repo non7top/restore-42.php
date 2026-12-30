@@ -7,7 +7,7 @@
  */
 
 define('RESTORE_VERSION', '1.0.0');
-define('STORED_PASS_HASH', ''); // self-updated on first login — do not edit this line
+define('STORED_PASS_HASH', ''); // self-updated on first login - do not edit this line
 define('WORK_DIR', __DIR__ . '/.restore');
 define('UPLOADS_DIR', WORK_DIR . '/uploads');
 define('EXTRACT_DIR', WORK_DIR . '/extract');
@@ -20,12 +20,12 @@ ini_set('display_errors', '0');
 set_time_limit(0);
 ini_set('memory_limit', '512M');
 
-// No PHP session — auth uses a stateless HMAC-signed cookie instead.
+// No PHP session - auth uses a stateless HMAC-signed cookie instead.
 
 /**
  * Create WORK_DIR and its subdirectories, access guards, and clean up
- * abandoned upload chunks. Called lazily — only when an authenticated action
- * actually needs the work dir — so simply loading the login screen or
+ * abandoned upload chunks. Called lazily - only when an authenticated action
+ * actually needs the work dir - so simply loading the login screen or
  * hitting check_auth never litters the site with an empty .restore/.
  */
 function ensureWorkDirs(): void
@@ -42,12 +42,12 @@ function ensureWorkDirs(): void
         }
     }
     // Protect work dir from direct web access.
-    // .htaccess only works under Apache — nginx ignores it entirely and will
+    // .htaccess only works under Apache - nginx ignores it entirely and will
     // happily serve or list files in WORK_DIR unless its own config blocks it.
     // index.php guards below are a defense-in-depth fallback: they stop directory
     // listing under both servers (as long as nginx routes .php to PHP-FPM, which
     // is the near-universal default), but do NOT stop a direct request for a
-    // specific known filename under nginx — only a server-config rule can do that.
+    // specific known filename under nginx - only a server-config rule can do that.
     $htFile = WORK_DIR . '/.htaccess';
     if (!file_exists($htFile)) {
         file_put_contents($htFile, "Require all denied\nDeny from all\n");
@@ -60,7 +60,7 @@ function ensureWorkDirs(): void
         }
     }
     // Clean up chunk files abandoned for more than 1 hour (truly orphaned).
-    // Do NOT delete recent chunks — they belong to an upload that is in progress.
+    // Do NOT delete recent chunks - they belong to an upload that is in progress.
     foreach (glob(UPLOADS_DIR . '/*.chunk*') ?: [] as $orphan) {
         if (time() - filemtime($orphan) > 3600) {
             unlink($orphan);
@@ -89,7 +89,7 @@ switch ($action) {
                   : (str_starts_with(STORED_PASS_HASH, 'bitrix:') ? 'bitrix' : 'local');
         // Only disclose whether Bitrix is actually present when the account is
         // already IN bitrix-auth mode (needed to detect a broken/moved install
-        // and show the recovery message) — otherwise this is an unauthenticated
+        // and show the recovery message) - otherwise this is an unauthenticated
         // endpoint and shouldn't hand anonymous callers free tech-stack recon.
         // The login screen always offers the Bitrix option regardless; a wrong
         // guess there just fails cleanly.
@@ -174,7 +174,7 @@ switch ($action) {
 
 // ── Stateless HMAC-signed auth cookie ────────────────────────────────────────
 // Token: "<expires_unix>.<hmac_sha256(expires|hash, key=hash)>"
-// Bound to STORED_PASS_HASH — re-uploading the script invalidates all tokens.
+// Bound to STORED_PASS_HASH - re-uploading the script invalidates all tokens.
 // Sets Secure flag automatically when served over HTTPS.
 
 /**
@@ -324,7 +324,7 @@ function verifyBitrixAdminPassword(string $pw): bool
             return true;
         }
     } catch (Throwable $e) {
-        // DB unavailable — fall through
+        // DB unavailable - fall through
     }
     return false;
 }
@@ -355,7 +355,7 @@ function handleLogin(): void
         }
         $newHash = password_hash($pw, PASSWORD_BCRYPT);
         $written = selfEmbedHash($newHash);
-        authSetCookie($newHash); // constant not updated yet — pass key explicitly
+        authSetCookie($newHash); // constant not updated yet - pass key explicitly
         jsonOk(['first_run' => true, 'self_written' => $written,
                 'warn' => $written ? null : 'Could not write password into script file - make it writable by the web server (chmod 644).']);
     }
@@ -373,10 +373,10 @@ function handleLogin(): void
         jsonOk(['first_run' => false, 'via' => 'bitrix']);
     }
 
-    // Bitrix-auth mode but Bitrix is gone — offer emergency local reset
+    // Bitrix-auth mode but Bitrix is gone - offer emergency local reset
     if ($isBitrixMode && !detectBitrixPresent()) {
         sleep(1);
-        jsonErr('Bitrix not found — to reset, delete STORED_PASS_HASH from the script and reload.', 403);
+        jsonErr('Bitrix not found - to reset, delete STORED_PASS_HASH from the script and reload.', 403);
     }
 
     sleep(1); // slow brute-force on wrong password
@@ -445,7 +445,7 @@ function handleUpload(): void
         jsonOk(['chunk' => $chunk, 'done' => false]);
     }
 
-    move_uploaded_file($f['tmp_name'], $dest);
+    storeUpload($f, $dest);
     $verified = verifyFileSha256($dest);
     jsonOk(['file' => $name, 'size' => filesize($dest), 'done' => true, 'verified' => $verified]);
 }
@@ -532,8 +532,8 @@ function detectUploadType(string $path): string
 /**
  * Embed SHA-256 of the current file content at the end.
  *
- * ZIP   — hash stored in EOCD comment field; transparent to zip/unzip (shown in file info).
- * Other — "SHA256:<hex>\n" (72 bytes) appended; tar stops at terminal zero-blocks and never reads it.
+ * ZIP   - hash stored in EOCD comment field; transparent to zip/unzip (shown in file info).
+ * Other - "SHA256:<hex>\n" (72 bytes) appended; tar stops at terminal zero-blocks and never reads it.
  *
  * The hash covers content as it exists BEFORE embedding:
  *   ZIP:   bytes 0..(eocdOffset+19) then two NUL bytes (comment_length=0)
@@ -780,7 +780,7 @@ function extractZip(string $src, string $dst): array
 
 function extractTarGz(string $src, string $dst): array
 {
-    // Prefer PHP native — no dependency on tar binary
+    // Prefer PHP native - no dependency on tar binary
     try {
         (new PharData($src))->extractTo($dst, null, true);
         return ['ok' => true];
@@ -880,7 +880,7 @@ function handleScan(): void
     }
 
     $liveSite = false;
-    // Nothing extracted yet — this script may be sitting inside a live site
+    // Nothing extracted yet - this script may be sitting inside a live site
     // (e.g. dropped in for emergency access/repair). Detect that instead.
     if ($fw === 'unknown' && countFiles($root) === 0) {
         $liveFw = detectFramework(__DIR__);
@@ -900,7 +900,7 @@ function handleScan(): void
     $bitrixDomain  = $fw === 'bitrix' ? detectBitrixDomainMismatch($dbCreds) : null;
     $bitrixVersion = $fw === 'bitrix' ? detectBitrixVersion($fwRoot) : null;
     // matched_by is 'domain' or 'fallback' at this point (set inside
-    // detectBitrixSites()) — the browser overrides this client-side with a
+    // detectBitrixSites()) - the browser overrides this client-side with a
     // 'kernel'-verified result via its own fetch() to bitrix_site_id_internal,
     // since that self-request must happen from the browser, not server-side
     // (see handleBitrixSiteIdInternal()'s doc comment for why).
@@ -1017,7 +1017,7 @@ function detectFrameworkDir(string $dir): string
 
 /**
  * Return the specific directory within $dir (or an _extracted sub) where the
- * framework files were found — used to locate config files for credential extraction.
+ * framework files were found - used to locate config files for credential extraction.
  */
 function findFrameworkRoot(string $dir): string
 {
@@ -1152,7 +1152,7 @@ function extractSiteUrl(string $dir, string $fw): ?string
             }
             return null;
         case 'fslcms':
-            // FSLCMS derives its base URL from $_SERVER['SERVER_NAME'] at request time — never stored in config.
+            // FSLCMS derives its base URL from $_SERVER['SERVER_NAME'] at request time - never stored in config.
             return null;
         default:
             // Bitrix stores the site URL in the b_lang/b_option DB tables, not a config file.
@@ -1180,7 +1180,7 @@ function extractTablePrefix(string $dir, string $fw): ?string
 }
 
 /** PHP/server environment relevant to restore operations. */
-/** True if $name is a real, callable function — not just loaded, but not blocked by disable_functions either. */
+/** True if $name is a real, callable function - not just loaded, but not blocked by disable_functions either. */
 function phpFunctionAvailable(string $name): bool
 {
     static $disabled = null;
@@ -1197,7 +1197,7 @@ function getServerEnvironment(): array
     return [
         'php_version'     => PHP_VERSION,
         'server_software' => $sw ?: 'unknown',
-        // .htaccess-based protection of WORK_DIR only works under Apache —
+        // .htaccess-based protection of WORK_DIR only works under Apache -
         // nginx ignores .htaccess entirely and needs an explicit config rule.
         'is_nginx'        => str_contains(strtolower($sw), 'nginx'),
         'extensions'  => [
@@ -1206,7 +1206,7 @@ function getServerEnvironment(): array
             'mbstring'  => extension_loaded('mbstring'),
             'phar'      => extension_loaded('phar'),
         ],
-        // exec()/shell_exec() etc. back the tar/mysqldump/mysql CLI paths —
+        // exec()/shell_exec() etc. back the tar/mysqldump/mysql CLI paths -
         // hosts often disable these via php.ini's disable_functions, in which
         // case only the PharData/mysqli fallbacks work.
         'functions' => [
@@ -1230,13 +1230,13 @@ function getServerEnvironment(): array
  * Bitrix supports multiple sites (domains) sharing one codebase/DB, defined
  * in the b_lang table with a DOC_ROOT per site. When a site's DOC_ROOT
  * differs from this script's directory, that's a separate file tree that a
- * plain backup of __DIR__ would NOT capture — surfaced so the user knows to
+ * plain backup of __DIR__ would NOT capture - surfaced so the user knows to
  * back it up too.
  */
 /**
  * Normalize a hostname for comparison: strip a port suffix (HTTP_HOST
  * includes it for non-default ports) and a leading "www." (an extremely
- * common real-world mismatch — site bound without www but reached with it,
+ * common real-world mismatch - site bound without www but reached with it,
  * or vice versa).
  */
 function normalizeHost(string $h): string
@@ -1263,7 +1263,7 @@ function detectBitrixSites(array $dbCreds): array
             (int)($dbCreds['db_port'] ?? 3306),
             $dbCreds['db_name']
         );
-        // b_lang has a real DEF column ('Y'/'N') — Bitrix's own explicit
+        // b_lang has a real DEF column ('Y'/'N') - Bitrix's own explicit
         // "this is the default site" flag, maintained by its admin UI
         // (Настройки → Сайты → Список сайтов → По умолчанию). No need to
         // infer a fallback via SORT order; just read what Bitrix itself
@@ -1286,7 +1286,7 @@ function detectBitrixSites(array $dbCreds): array
         }, $rows ?: []);
 
         // Prefer a genuine domain match; otherwise fall back to whichever
-        // site has DEF='Y' — Bitrix's own recorded default, not a guess. If
+        // site has DEF='Y' - Bitrix's own recorded default, not a guess. If
         // somehow no site has DEF='Y' either (shouldn't normally happen),
         // fall back further to the first site overall so DEFAULT always
         // points at *some* row rather than showing no badge at all.
@@ -1304,7 +1304,7 @@ function detectBitrixSites(array $dbCreds): array
             $matchIdx = 0;
         }
 
-        // is_default reflects b_lang's real DEF flag — a static fact about
+        // is_default reflects b_lang's real DEF flag - a static fact about
         // this site, shown regardless of whether it also happens to be the
         // currently-matched one (unlike matched_by:'fallback', which only
         // applies when no domain matched at all).
@@ -1325,7 +1325,7 @@ function detectBitrixSites(array $dbCreds): array
  * Read Bitrix's "Installation for development" flag (Main module, admin UI
  * field name opt_update_devsrv → b_option MODULE_ID='main',
  * NAME='update_devsrv'). Per Bitrix's own documentation this is tracked by
- * their license servers and is meant for shared dev/staging installs — not
+ * their license servers and is meant for shared dev/staging installs - not
  * for silencing the separate domain-license-mismatch warning, which is an
  * account-portal mechanism, not a local DB flag. Returns null if unreadable
  * or unset.
@@ -1355,13 +1355,13 @@ function getBitrixDevMode(array $dbCreds): ?string
  * very request actually arrived on. Confirmed directly via a live Set-Cookie
  * header: Bitrix sets the session cookie's Domain attribute from this value,
  * and browsers reject the cookie outright when it doesn't match the site
- * actually being visited — nobody stays logged in until it's fixed. Also
+ * actually being visited - nobody stays logged in until it's fixed. Also
  * used to build absolute URLs outside of a request context (cron agents,
  * notifications, RSS/sitemaps). A stored config value can go stale (e.g.
  * after moving a site prod->dev or back), but the current request's Host
  * header cannot: it's what's really being used right now. main.site_name
  * is shown for reference only; it's not compared here (unconfirmed whether
- * it's even meant to hold a domain — see main.server_name's own field).
+ * it's even meant to hold a domain - see main.server_name's own field).
  */
 function detectBitrixDomainMismatch(array $dbCreds): ?array
 {
@@ -1494,7 +1494,7 @@ function listBackups(): array
 
 function detectFrameworkFromSql(string $path): string
 {
-    // Read up to 512 KB — enough to see the first several CREATE TABLE statements
+    // Read up to 512 KB - enough to see the first several CREATE TABLE statements
     // without loading a 150 MB dump into memory.
     $gz = str_ends_with(strtolower($path), '.gz');
     $h  = '';
@@ -1520,7 +1520,7 @@ function detectFrameworkFromSql(string $path): string
         } elseif (preg_match('/^\w*wp_(options|posts|users|usermeta|terms|postmeta|comments)$/', $tbl)) {
             $scores['wordpress'] += 10;
         }
-        // Penalise WP plugin tables (wp_*_something) — present on Webasyst+WP hybrid sites
+        // Penalise WP plugin tables (wp_*_something) - present on Webasyst+WP hybrid sites
         if (preg_match('/^wp_\d+_/', $tbl)) {
             $scores['wordpress'] -= 3;
         }
@@ -1626,7 +1626,7 @@ function sqlScore(string $path, string $name): int
 // ── Database ──────────────────────────────────────────────────────────────────
 
 /**
- * Native mysqli connection — Bitrix's own DB layer (CDatabase) uses mysqli
+ * Native mysqli connection - Bitrix's own DB layer (CDatabase) uses mysqli
  * directly, not PDO, so hosts with mysqli but no pdo_mysql are common and
  * otherwise fully functional for Bitrix itself. Exception-mode reporting is
  * enabled so query()/prepare()/execute() throw on failure, matching every
@@ -1640,7 +1640,7 @@ function dbConnect(string $host, string $user, string $pass, int $port, string $
 {
     if (!class_exists('mysqli')) {
         throw new RuntimeException(
-            "PHP's mysqli extension is not enabled on this server — DB features " .
+            "PHP's mysqli extension is not enabled on this server - DB features " .
             '(credential test, SQL Console, Bitrix tools) are unavailable. ' .
             'Ask your host to enable the mysqli extension.'
         );
@@ -1667,13 +1667,13 @@ function handleTestDb(): void
         jsonOk(['version' => $ver]);
     } catch (Throwable $e) {
         error_log('restore-42.php DB connect error: ' . $e->getMessage());
-        jsonErr('Connection failed — check host, port, credentials and firewall');
+        jsonErr('Connection failed - check host, port, credentials and firewall');
     }
 }
 
 /**
  * Notebook-style ad-hoc SQL execution against a caller-supplied connection.
- * One statement per call — mysqli::query() only ever executes a single
+ * One statement per call - mysqli::query() only ever executes a single
  * statement (multi-statement requires the separate multi_query()), matching
  * the "one cell = one statement" notebook model. This tool already assumes
  * a single trusted admin behind the login password; arbitrary SQL here is
@@ -1733,7 +1733,7 @@ function handleImportSql(): void
     $port = (int)($_POST['db_port'] ?? 3306);
 
     if ($db && !preg_match('/^[a-zA-Z0-9_\-]+$/', $db)) {
-        jsonErr('Invalid database name — only letters, digits, underscores, and hyphens are allowed');
+        jsonErr('Invalid database name - only letters, digits, underscores, and hyphens are allowed');
     }
 
     try {
@@ -1985,7 +1985,7 @@ function cfgFslcms(string $dir, array $c): array
         return ['setup.php not found'];
     }
     $s   = file_get_contents($f);
-    // Site URL is derived from $_SERVER['SERVER_NAME'] at runtime — no site_url rewrite here.
+    // Site URL is derived from $_SERVER['SERVER_NAME'] at runtime - no site_url rewrite here.
     $map = ['DBHOST' => $c['host'], 'DBLOGIN' => $c['user'], 'DBPASSWORD' => $c['pass'], 'DBNAME' => $c['db']];
     foreach ($map as $k => $v) {
         $safe = phpStrEscape($v);
@@ -2141,7 +2141,7 @@ function handleBackup(): void
         }
     }
 
-    // 2. Files archive — prefer shell tar (faster, supports --exclude);
+    // 2. Files archive - prefer shell tar (faster, supports --exclude);
     //    fall back to PharData for hosts where tar is not available.
     //    Skipped entirely for a DB-only backup.
     if (!$dbOnly) {
@@ -2153,7 +2153,7 @@ function handleBackup(): void
         exec($tarCmd, $o, $ret);
 
         if ($ret !== 0 || !file_exists($archive)) {
-            // shell tar unavailable — use PharData
+            // shell tar unavailable - use PharData
             $ret = createTarGzNative($rootDir, $archive, [basename(WORK_DIR), basename(__FILE__)]) ? 0 : 1;
             $o   = $ret !== 0 ? ['PharData archive creation failed'] : [];
         }
@@ -2182,7 +2182,7 @@ function handleBackup(): void
     // Collect files, embedding SHA-256 in any split parts
     $files = [];
     foreach (glob($base . '*') as $f) {
-        // Parts from `split` have no embedded hash yet — add one
+        // Parts from `split` have no embedded hash yet - add one
         if (!readEmbeddedSha256($f)) {
             embedFileSha256($f);
         }
@@ -2349,7 +2349,7 @@ function handleDownloadUpstream(): void
         jsonErr('Download failed: ' . ($err ?: "HTTP $code"));
     }
     if (file_put_contents($dest, $body) === false) {
-        jsonErr('Could not write file — check permissions on ' . __DIR__);
+        jsonErr('Could not write file - check permissions on ' . __DIR__);
     }
     jsonOk(['file' => $scripts[$key]['file'], 'size' => strlen($body)]);
 }
@@ -2370,7 +2370,7 @@ function handleBitrixAdminAuth(): never
     if (!file_exists($header)) {
         http_response_code(500);
         header('Content-Type: text/plain');
-        echo "bitrix/header.php not found — this script is not sitting inside a Bitrix site root.";
+        echo "bitrix/header.php not found - this script is not sitting inside a Bitrix site root.";
         exit;
     }
     define('NO_KEEP_STATISTIC', true);
@@ -2389,18 +2389,18 @@ function handleBitrixAdminAuth(): never
 
 /**
  * Ground truth for "which site is current", straight from Bitrix's own
- * kernel — bootstraps bitrix/header.php (output suppressed, no Authorize/
+ * kernel - bootstraps bitrix/header.php (output suppressed, no Authorize/
  * redirect) and echoes the SITE_ID constant it resolves as plain text.
  *
- * PHP cannot "unload" an include — once header.php runs, its classes/
- * constants/globals are permanent for the rest of THIS process — so this
+ * PHP cannot "unload" an include - once header.php runs, its classes/
+ * constants/globals are permanent for the rest of THIS process - so this
  * must never run inside the same request that then goes on to do more
  * work. Instead it's a normal authenticated action, called directly by the
  * BROWSER as a separate request (plain fetch()), which is handled by a
  * fresh PHP-FPM worker / Apache child with its own process memory. This
  * sidesteps every server-side self-request mechanism (exec/shell_exec,
- * curl, allow_url_fopen) — all routinely disabled via disable_functions on
- * exactly the shared hosting this tool targets — since the browser's own
+ * curl, allow_url_fopen) - all routinely disabled via disable_functions on
+ * exactly the shared hosting this tool targets - since the browser's own
  * networking is used instead, which is always available.
  */
 function handleBitrixSiteIdInternal(): never
@@ -2412,7 +2412,7 @@ function handleBitrixSiteIdInternal(): never
         $header = __DIR__ . '/bitrix/header.php';
     }
     if (!file_exists($header)) {
-        exit; // empty body — caller treats as "could not verify"
+        exit; // empty body - caller treats as "could not verify"
     }
     if (!defined('NO_KEEP_STATISTIC')) {
         define('NO_KEEP_STATISTIC', true);
@@ -2770,15 +2770,15 @@ select option{background:#1a1d27}
 
           <div style="margin-bottom:20px">
             <div style="font-size:13px;font-weight:600;color:#e2e8f0;margin-bottom:6px">Emergency admin login</div>
-            <p style="color:#94a3b8;font-size:13px;margin-bottom:12px">Opens a Bitrix session as superadmin (user ID&nbsp;1) and redirects into the admin panel — no file is written to disk.</p>
+            <p style="color:#94a3b8;font-size:13px;margin-bottom:12px">Opens a Bitrix session as superadmin (user ID&nbsp;1) and redirects into the admin panel - no file is written to disk.</p>
             <a class="btn btn-primary" href="<?= htmlspecialchars(basename(__FILE__), ENT_QUOTES) ?>?action=bitrix_login" target="_blank" rel="noopener">Login as Admin</a>
           </div>
 
           <div>
             <div style="font-size:13px;font-weight:600;color:#e2e8f0;margin-bottom:6px">Developer mode (main.update_devsrv)</div>
-            <p style="color:#facc15;font-size:12px;margin-bottom:12px">⚠ Per Bitrix's own documentation, switches to this mode are tracked by their license servers, and using it on a live production site is against license terms — it's meant for shared dev/staging installs. This is unrelated to the domain-license-mismatch warning, which is a separate account-portal mechanism.</p>
+            <p style="color:#facc15;font-size:12px;margin-bottom:12px">⚠ Per Bitrix's own documentation, switches to this mode are tracked by their license servers, and using it on a live production site is against license terms - it's meant for shared dev/staging installs. This is unrelated to the domain-license-mismatch warning, which is a separate account-portal mechanism.</p>
             <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-              <span id="devmode-badge" style="font-size:13px;font-weight:700;padding:5px 12px;border-radius:6px">—</span>
+              <span id="devmode-badge" style="font-size:13px;font-weight:700;padding:5px 12px;border-radius:6px">-</span>
               <button class="btn btn-secondary btn-sm" onclick="toggleDevMode()">Flip</button>
             </div>
             <div id="devmode-domain-warning" style="display:none;font-size:12px;color:#facc15"></div>
@@ -2856,7 +2856,7 @@ select option{background:#1a1d27}
 
           <div id="sql-cells" style="display:flex;flex-direction:column;gap:12px;margin-bottom:12px;max-height:520px;overflow-y:auto"></div>
 
-          <textarea id="sql-input" rows="4" placeholder="SELECT * FROM b_option WHERE MODULE_ID='main' LIMIT 20;&#10;&#10;One statement per cell — Ctrl+Enter (⌘+Enter) to run."
+          <textarea id="sql-input" rows="4" placeholder="SELECT * FROM b_option WHERE MODULE_ID='main' LIMIT 20;&#10;&#10;One statement per cell - Ctrl+Enter (⌘+Enter) to run."
                     style="width:100%;font-family:monospace;font-size:13px;background:#0f1117;border:1px solid #2d3148;border-radius:6px;padding:10px;color:#e2e8f0;resize:vertical"
                     onkeydown="if((event.metaKey||event.ctrlKey)&&event.key==='Enter'){event.preventDefault();runSqlCell();}"></textarea>
           <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
@@ -2927,7 +2927,7 @@ function showAuthScreen(mode, bitrixAvailable) {
     html += localBox('Set a password to protect this tool.', 'Set Password &amp; Login');
     if (bitrixAvailable) html += bitrixBox('Or use your Bitrix admin (user #1) password instead.');
   } else if (mode === 'bitrix') {
-    html += bitrixBox('This tool is linked to Bitrix — use your admin (user #1) password.');
+    html += bitrixBox('This tool is linked to Bitrix - use your admin (user #1) password.');
   } else {
     html += localBox('Enter your restore password.', 'Login');
     if (bitrixAvailable) html += bitrixBox('Or login directly with your Bitrix admin password.');
@@ -2943,7 +2943,7 @@ async function submitLogin(inputEl) {
   let via = inputEl.dataset.via;
 
   // If this box's own field is empty, use whichever OTHER field on screen
-  // actually has content — a click on either button should just work
+  // actually has content - a click on either button should just work
   // regardless of which box the password was typed into.
   if (!pw) {
     const filled = Array.from(document.querySelectorAll('.auth-pw-input')).find(el => el.value);
@@ -2970,7 +2970,7 @@ async function submitLogin(inputEl) {
     err.style.display = '';
     return;
   }
-  // Init vault with the password used — best-effort; WebCrypto requires a
+  // Init vault with the password used - best-effort; WebCrypto requires a
   // secure context (HTTPS/localhost), so this is unavailable over plain HTTP.
   // Login must still succeed either way.
   if (window.crypto?.subtle) {
@@ -2991,13 +2991,13 @@ async function submitLogin(inputEl) {
 }
 
 document.addEventListener('keydown', e => {
-  // Legacy fallback — individual inputs use onkeydown directly
+  // Legacy fallback - individual inputs use onkeydown directly
 });
 
 // ── Credential vault (AES-GCM, key derived from login password via PBKDF2) ────
 
 const VAULT_KEY = 'r42_vault';
-let _sessionKey = null; // CryptoKey — held in memory, never written to storage
+let _sessionKey = null; // CryptoKey - held in memory, never written to storage
 
 async function domainHash() {
   const enc = new TextEncoder();
@@ -3006,7 +3006,7 @@ async function domainHash() {
 }
 
 // Binds the derived key to both the login password AND the current domain
-// (via a SHA-256 hash of location.hostname) — a vault saved on one site's
+// (via a SHA-256 hash of location.hostname) - a vault saved on one site's
 // origin can't be decrypted even with the same password on a different site.
 async function deriveKey(password, salt) {
   const enc  = new TextEncoder();
@@ -3108,7 +3108,7 @@ async function runAutoScan() {
   }
 
   // Ground truth for "which Bitrix site is current", straight from Bitrix's
-  // own kernel — the browser fetches this directly (not the server), since
+  // own kernel - the browser fetches this directly (not the server), since
   // a server-side self-request would depend on exec/curl/allow_url_fopen,
   // all routinely disabled on the shared hosting this tool targets, whereas
   // the browser's own networking is always available. Never throws; on any
@@ -3152,7 +3152,7 @@ async function runAutoScan() {
   if (creds.db_user) document.getElementById('bk-user').value = creds.db_user;
   if (creds.db_pass) document.getElementById('bk-pass').value = creds.db_pass;
   if (creds.db_name) document.getElementById('bk-db').value = creds.db_name;
-  // SQL Console fields are NOT auto-filled here — use the explicit
+  // SQL Console fields are NOT auto-filled here - use the explicit
   // "Use detected creds" button so it never silently overwrites a
   // custom connection the user is actively typing/using.
   // Persist to encrypted vault so next session auto-fills
@@ -3169,10 +3169,10 @@ async function runAutoScan() {
   renderDevModeStatus(scan);
 
   const credRows = hasCreds ? [
-    ['Host',     creds.db_host || '—'],
+    ['Host',     creds.db_host || '-'],
     ['Port',     creds.db_port || 3306],
-    ['Database', creds.db_name || '—'],
-    ['User',     creds.db_user || '—'],
+    ['Database', creds.db_name || '-'],
+    ['User',     creds.db_user || '-'],
     ['Password', creds.db_pass || ''],
   ] : [];
 
@@ -3195,14 +3195,14 @@ async function runAutoScan() {
         ${hasFiles
           ? `<span style="display:inline-flex;align-items:center;gap:6px;background:${fwColor}22;color:${fwColor};border:1px solid ${fwColor}44;border-radius:6px;padding:6px 14px;font-weight:600;font-size:14px">${fw}</span>`
           : `<span style="color:#64748b;font-size:13px">No files extracted yet</span>`}
-        ${scan.live_site ? `<span style="margin-left:8px;font-size:11px;color:#64748b">(detected from the live site — no backup extracted yet)</span>` : ''}
+        ${scan.live_site ? `<span style="margin-left:8px;font-size:11px;color:#64748b">(detected from the live site - no backup extracted yet)</span>` : ''}
         ${fw === 'bitrix' && scan.bitrix_version ? `<span style="margin-left:8px;font-size:12px;color:#94a3b8">core v${escHtml(scan.bitrix_version)}</span>` : ''}
       </div>
 
       ${hasFiles ? `
       <div>
         <div style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#64748b;margin-bottom:6px">Root</div>
-        <code style="font-size:11px;color:#94a3b8;word-break:break-all">${scan.root || '—'}</code>
+        <code style="font-size:11px;color:#94a3b8;word-break:break-all">${scan.root || '-'}</code>
       </div>
       <div style="display:flex;gap:32px;align-items:flex-end">
         <div>
@@ -3233,8 +3233,8 @@ async function runAutoScan() {
         <div style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#64748b;margin-bottom:8px;display:flex;align-items:center;gap:8px">
           DB Credentials <span style="color:#22c55e;font-size:10px;text-transform:none;letter-spacing:normal">(from config file)</span>
           ${vaultSaved
-            ? `<span title="Encrypted and saved to browser storage — will auto-fill on next login" style="color:#22c55e;font-size:10px;text-transform:none;letter-spacing:normal;font-weight:600">🔒 saved to vault</span>`
-            : `<span title="Not persisted this page load — the vault key is only derived right after typing your password at login. Rescan after a fresh login, or use Unlock Vault." style="color:#facc15;font-size:10px;text-transform:none;letter-spacing:normal;font-weight:600">⚠ not saved <button onclick="unlockVault()" style="background:none;border:none;cursor:pointer;color:#facc15;text-decoration:underline;font-size:10px;padding:0">unlock</button></span>`}
+            ? `<span title="Encrypted and saved to browser storage - will auto-fill on next login" style="color:#22c55e;font-size:10px;text-transform:none;letter-spacing:normal;font-weight:600">🔒 saved to vault</span>`
+            : `<span title="Not persisted this page load - the vault key is only derived right after typing your password at login. Rescan after a fresh login, or use Unlock Vault." style="color:#facc15;font-size:10px;text-transform:none;letter-spacing:normal;font-weight:600">⚠ not saved <button onclick="unlockVault()" style="background:none;border:none;cursor:pointer;color:#facc15;text-decoration:underline;font-size:10px;padding:0">unlock</button></span>`}
         </div>
         <table style="width:100%;border-collapse:collapse;font-size:13px">
           ${credRows.map(([k,v]) => {
@@ -3255,12 +3255,12 @@ async function runAutoScan() {
       <div style="background:linear-gradient(135deg, #064e3b, #0d9488 55%, #f0fdfa); border-radius:12px; padding:2px">
         <div style="background:#11141dee; border-radius:10px; padding:16px">
 
-          <div style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#5eead4;margin-bottom:10px;font-weight:700">Bitrix — Domain Diagnosis</div>
+          <div style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#5eead4;margin-bottom:10px;font-weight:700">Bitrix - Domain Diagnosis</div>
 
           <!-- Section 1: Main Module Settings -->
           <div style="background:#0f1117;border:1px solid #2d3148;border-radius:8px;padding:14px;margin-bottom:12px">
             <div style="font-size:13px;font-weight:700;color:#ffffff;margin-bottom:4px">📋 Main Module Settings <span style="font-weight:400;color:#64748b;font-size:11px">(b_option)</span></div>
-            <p style="font-size:12px;color:#94a3b8;margin-bottom:12px;line-height:1.5">main.server_name sets the <code>Domain</code> attribute on the session cookie (confirmed directly: Set-Cookie's domain= comes from this value) and is used to build absolute URLs outside of a request context — cron agents, notifications, RSS/sitemaps. Browsers reject a cookie whose Domain doesn't match the site actually being visited, so a stale value here silently breaks logins. It should match the domain this install is actually being reached on <em>right now</em>, since a stored value can go stale (e.g. after moving a site prod↔dev and forgetting to revert it back).</p>
+            <p style="font-size:12px;color:#94a3b8;margin-bottom:12px;line-height:1.5">main.server_name sets the <code>Domain</code> attribute on the session cookie (confirmed directly: Set-Cookie's domain= comes from this value) and is used to build absolute URLs outside of a request context - cron agents, notifications, RSS/sitemaps. Browsers reject a cookie whose Domain doesn't match the site actually being visited, so a stale value here silently breaks logins. It should match the domain this install is actually being reached on <em>right now</em>, since a stored value can go stale (e.g. after moving a site prod↔dev and forgetting to revert it back).</p>
             ${domainCheck ? `
               <div style="display:flex;flex-wrap:wrap;gap:20px;margin-bottom:10px">
                 <div>
@@ -3279,10 +3279,10 @@ async function runAutoScan() {
               ${domainCheck.mismatch ? `
                 <div style="background:#7f1d1d55;border:1px solid #f87171;border-radius:6px;padding:10px 12px;color:#fecaca;font-size:13px;line-height:1.6">
                   ⚠ <strong>server_name ("${escHtml(domainCheck.server_name)}") doesn't match the domain you're currently on ("${escHtml(domainCheck.current_host)}").</strong>
-                  If that's expected right now (e.g. you're mid prod↔dev move), ignore this. Otherwise, the session cookie's Domain is being set to "${escHtml(domainCheck.server_name)}" — browsers reject that on "${escHtml(domainCheck.current_host)}", so nobody can stay logged in until this is updated.
+                  If that's expected right now (e.g. you're mid prod↔dev move), ignore this. Otherwise, the session cookie's Domain is being set to "${escHtml(domainCheck.server_name)}" - browsers reject that on "${escHtml(domainCheck.current_host)}", so nobody can stay logged in until this is updated.
                   <div style="margin-top:8px"><button class="btn btn-primary btn-sm" onclick="fixBitrixDomain()">Set server_name to "${escHtml(domainCheck.current_host)}"</button></div>
                 </div>` : `
-                <div style="background:#052e2255;border:1px solid #4ade80;border-radius:6px;padding:8px 12px;color:#bbf7d0;font-size:13px">✓ server_name matches the domain you're currently on — no mismatch here.</div>`}
+                <div style="background:#052e2255;border:1px solid #4ade80;border-radius:6px;padding:8px 12px;color:#bbf7d0;font-size:13px">✓ server_name matches the domain you're currently on - no mismatch here.</div>`}
             ` : `<div style="color:#94a3b8;font-size:13px">Could not read b_option (connection failed or credentials missing).</div>`}
           </div>
 
@@ -3290,7 +3290,7 @@ async function runAutoScan() {
           <div style="background:#0f1117;border:1px solid #2d3148;border-radius:8px;padding:14px">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
               <div style="font-size:13px;font-weight:700;color:#ffffff">🌐 Sites <span style="font-weight:400;color:#64748b;font-size:11px">(b_lang)</span>
-                ${scan.bitrix_kernel_verified ? `<span title="ACTIVE below is confirmed directly from Bitrix's own kernel (SITE_ID) — not a guess." style="cursor:help;color:#4ade80;font-size:12px;margin-left:6px">✓ⓘ</span>` : ''}
+                ${scan.bitrix_kernel_verified ? `<span title="ACTIVE below is confirmed directly from Bitrix's own kernel (SITE_ID) - not a guess." style="cursor:help;color:#4ade80;font-size:12px;margin-left:6px">✓ⓘ</span>` : ''}
               </div>
               <button class="btn btn-secondary btn-sm" onclick="verifyBitrixSite()">Re-verify via Bitrix core</button>
             </div>
@@ -3298,7 +3298,7 @@ async function runAutoScan() {
               <div style="background:#78350f55;border:1px solid #facc15;border-radius:6px;padding:8px 12px;color:#fde68a;font-size:13px;margin-bottom:10px">⚠ Could not verify the active site via Bitrix's kernel (bootstrap failed, or bitrix/header.php wasn't found here). ACTIVE below reflects a real domain match if one exists; DEFAULT reads b_lang's own DEF flag (Bitrix's recorded default site) as the fallback when no domain matched.</div>
             ` : ''}
             <div id="bitrix-verify-result" style="font-size:12px;margin-bottom:10px"></div>
-            ${externalSites.length ? `<div style="background:#78350f55;border:1px solid #facc15;border-radius:6px;padding:8px 12px;color:#fde68a;font-size:13px;margin-bottom:10px">⚠ ${externalSites.length} site(s) have a separate document root — back those up independently.</div>` : ''}
+            ${externalSites.length ? `<div style="background:#78350f55;border:1px solid #facc15;border-radius:6px;padding:8px 12px;color:#fde68a;font-size:13px;margin-bottom:10px">⚠ ${externalSites.length} site(s) have a separate document root - back those up independently.</div>` : ''}
             <table style="width:100%;border-collapse:separate;border-spacing:0 8px">
               ${bitrixSites.map(s => {
                 const isActive = s.is_current && (s.matched_by === 'domain' || s.matched_by === 'kernel');
@@ -3312,13 +3312,13 @@ async function runAutoScan() {
                   <td style="border-top:1px solid ${border};border-bottom:1px solid ${border};padding:10px 12px;font-size:14px;font-weight:700;color:#e2e8f0">
                     ${escHtml(s.domain || '(no domain set)')}
                   </td>
-                  <td style="border-top:1px solid ${border};border-bottom:1px solid ${border};padding:10px 12px;width:1%;white-space:nowrap;font-size:11px;font-weight:700;color:${s.active ? '#4ade80' : '#ef4444'}" title="b_lang.ACTIVE — is this site row enabled at all">
+                  <td style="border-top:1px solid ${border};border-bottom:1px solid ${border};padding:10px 12px;width:1%;white-space:nowrap;font-size:11px;font-weight:700;color:${s.active ? '#4ade80' : '#ef4444'}" title="b_lang.ACTIVE - is this site row enabled at all">
                     ${s.active ? '● ENABLED' : '● DISABLED'}
                   </td>
                   <td style="border-top:1px solid ${border};border-bottom:1px solid ${border};padding:10px 12px;width:1%;white-space:nowrap">
                     ${isActive ? `<span style="font-size:11px;font-weight:700;color:#052e22;background:#4ade80;border-radius:4px;padding:2px 8px">ACTIVE${s.matched_by === 'kernel' ? ' ✓' : ''}</span>` : ''}
                   </td>
-                  <td style="border-top:1px solid ${border};border-bottom:1px solid ${border};padding:10px 12px;width:1%;white-space:nowrap" title="b_lang.DEF — Bitrix's own recorded default site">
+                  <td style="border-top:1px solid ${border};border-bottom:1px solid ${border};padding:10px 12px;width:1%;white-space:nowrap" title="b_lang.DEF - Bitrix's own recorded default site">
                     ${s.is_default ? `<span style="font-size:11px;font-weight:700;color:#ffffff;background:#f97316;border-radius:4px;padding:2px 8px">DEFAULT</span>` : ''}
                   </td>
                   <td style="border-top:1px solid ${border};border-bottom:1px solid ${border};border-right:1px solid ${border};border-radius:0 8px 8px 0;padding:10px 12px;width:1%;white-space:nowrap;font-family:monospace;font-size:11px;color:${s.external_root ? '#facc15' : 'transparent'}">
@@ -3362,7 +3362,7 @@ async function runAutoScan() {
     <div style="display:flex;flex-direction:column;gap:16px">
       ${env.is_nginx ? `
       <div style="background:#facc1522;border:1px solid #facc1544;border-radius:8px;padding:12px 14px">
-        <div style="color:#facc15;font-size:13px;font-weight:600;margin-bottom:6px">⚠ nginx detected — .htaccess does not protect the work directory</div>
+        <div style="color:#facc15;font-size:13px;font-weight:600;margin-bottom:6px">⚠ nginx detected - .htaccess does not protect the work directory</div>
         <p style="font-size:12px;color:#e2e8f0;margin-bottom:8px">This tool's <code>.restore/</code> directory (uploaded backups, extracted files, DB dumps) is normally blocked from direct web access via <code>.htaccess</code>, but nginx ignores that file entirely. Add this to your nginx server block:</p>
         <pre style="font-size:11px;color:#e2e8f0;background:#0f1117;border-radius:6px;padding:10px;overflow-x:auto;white-space:pre-wrap">location ~ /\.restore/ {
     deny all;
@@ -3401,14 +3401,14 @@ async function unlockVault() {
   const pw = prompt('Re-enter your restore password to unlock the credential vault for this session:');
   if (!pw) return;
   if (!window.crypto?.subtle) {
-    alert('WebCrypto is unavailable in this context (requires HTTPS) — the vault cannot be used here.');
+    alert('WebCrypto is unavailable in this context (requires HTTPS) - the vault cannot be used here.');
     return;
   }
   const existing = localStorage.getItem(VAULT_KEY);
   if (existing) {
     const saved = await vaultLoad(pw);
     if (!saved) {
-      // Wrong password, or vault was saved under a different domain/salt — reinit fresh
+      // Wrong password, or vault was saved under a different domain/salt - reinit fresh
       await vaultInit(pw);
     } else {
       vaultApplyToForms(saved);
@@ -3452,16 +3452,16 @@ function renderDevModeStatus(scan) {
 
   // Heuristic: a 3+ part domain (e.g. dev.example.com, test.example.com)
   // often signals a staging/dev subdomain rather than the real production
-  // domain — flag it when the site is claiming to be PROD. Check the domain
+  // domain - flag it when the site is claiming to be PROD. Check the domain
   // this admin tool is actually being browsed on (current_host), not the
-  // matched b_lang site's configured SERVER_NAME — those can differ (e.g.
+  // matched b_lang site's configured SERVER_NAME - those can differ (e.g.
   // a hosting-panel preview subdomain pointed at a site whose real b_lang
   // domain is already the production one).
   if (warn) {
     warn.style.display = 'none';
     const domain = scan.current_host || '';
     if (value === 'N' && domain && domain.split('.').length >= 3) {
-      warn.textContent = `⚠ You're browsing this tool via "${domain}", which has 3+ parts (looks like a dev/staging subdomain), but this site reports PROD mode — double check that's intentional.`;
+      warn.textContent = `⚠ You're browsing this tool via "${domain}", which has 3+ parts (looks like a dev/staging subdomain), but this site reports PROD mode - double check that's intentional.`;
       warn.style.display = '';
     }
   }
@@ -3469,7 +3469,7 @@ function renderDevModeStatus(scan) {
 
 async function toggleDevMode() {
   if (!fwData.root) return;
-  if (!confirm('Toggle Bitrix developer mode (main.update_devsrv)?\n\nBitrix’s own documentation states this is tracked by their license servers and using it on a live production site is against license terms — only do this on a genuine dev/staging copy.\n\nContinue?')) return;
+  if (!confirm('Toggle Bitrix developer mode (main.update_devsrv)?\n\nBitrix's own documentation states this is tracked by their license servers and using it on a live production site is against license terms - only do this on a genuine dev/staging copy.\n\nContinue?')) return;
   const badge = document.getElementById('devmode-badge');
   badge.textContent = 'Toggling…';
   const r = await post('bitrix_toggle_devmode', {dir: fwData.root});
@@ -3495,7 +3495,7 @@ async function fixBitrixDomain() {
 
 async function verifyBitrixSite() {
   // Kernel verification already runs automatically as part of every scan
-  // (runAutoScan() fetches bitrix_site_id_internal directly) — this button
+  // (runAutoScan() fetches bitrix_site_id_internal directly) - this button
   // just re-triggers a fresh scan, useful if the first attempt failed
   // transiently or after applying a fix.
   const result = document.getElementById('bitrix-verify-result');
@@ -3503,7 +3503,7 @@ async function verifyBitrixSite() {
   await runAutoScan();
 }
 
-// ── SQL Console — tabbed, persisted to localStorage ────────────────────────────
+// ── SQL Console - tabbed, persisted to localStorage ────────────────────────────
 
 const SQL_TABS_KEY = 'r42_sql_tabs';
 let sqlTabs = [];
@@ -3528,7 +3528,7 @@ function loadSqlTabs() {
       }
     }
   } catch (e) { console.warn('Failed to load SQL tabs:', e); }
-  // First run / corrupted storage — start with one empty tab
+  // First run / corrupted storage - start with one empty tab
   const t = newSqlTab('Tab 1');
   sqlTabs = [t];
   activeSqlTabId = t.id;
@@ -3606,7 +3606,7 @@ function buildSqlResultHtml(r) {
       <tr>${cols.map(c => `<th style="text-align:left;padding:4px 10px;border-bottom:1px solid #2d3148;color:#94a3b8;white-space:nowrap">${escHtml(c)}</th>`).join('')}</tr>
       ${r.rows.map(row => `<tr>${cols.map(c => `<td style="padding:4px 10px;border-bottom:1px solid #1e2235;color:#e2e8f0;white-space:nowrap">${row[c] === null ? '<span style="color:#64748b">NULL</span>' : escHtml(String(row[c]))}</td>`).join('')}</tr>`).join('')}
     </table></div>
-    <div style="color:#64748b;margin-top:6px">${r.rows.length}${r.truncated ? '+' : ''} row(s)${r.truncated ? ' — truncated at 500' : ''}</div>`;
+    <div style="color:#64748b;margin-top:6px">${r.rows.length}${r.truncated ? '+' : ''} row(s)${r.truncated ? ' - truncated at 500' : ''}</div>`;
   }
   return `<span style="color:#22c55e">✓ ${r.affected} row(s) affected</span>`;
 }
@@ -3656,7 +3656,7 @@ function renderActiveSqlTabCells() {
 }
 
 // query/response are never embedded inline in the HTML (SQL text routinely
-// contains quotes) — the copy button looks itself up via data-cell-index
+// contains quotes) - the copy button looks itself up via data-cell-index
 // against the in-memory tab data instead.
 function sqlCellHtml(query, response, index) {
   return `
@@ -3673,7 +3673,7 @@ function sqlCellHtml(query, response, index) {
 function useDetectedSqlCreds() {
   const creds = fwData.db_credentials || {};
   if (!Object.keys(creds).length) {
-    alert('No detected DB credentials available yet — run a scan first (Framework Info tab).');
+    alert('No detected DB credentials available yet - run a scan first (Framework Info tab).');
     return;
   }
   if (creds.db_host) document.getElementById('sql-host').value = creds.db_host;
@@ -3992,7 +3992,7 @@ async function doExtract() {
     if (creds.db_user) document.getElementById('db-user').value = creds.db_user;
     if (creds.db_pass) document.getElementById('db-pass').value = creds.db_pass;
     if (creds.db_name) document.getElementById('db-name').value = creds.db_name;
-    log.innerHTML += `<div class="log-line log-ok">DB credentials read from config — host: ${creds.db_host || '?'}, db: ${creds.db_name || '?'}</div>`;
+    log.innerHTML += `<div class="log-line log-ok">DB credentials read from config - host: ${creds.db_host || '?'}, db: ${creds.db_name || '?'}</div>`;
     vaultSave(creds);
   }
 }
@@ -4122,7 +4122,7 @@ async function doGetUpstream(script) {
   const r = await post('download_upstream', {script});
   if (!r.ok) { out.textContent = '✗ ' + r.error; return; }
   const path = location.pathname.replace(/\/[^/]*$/, '/') + r.file;
-  out.innerHTML = `✓ Saved — <a href="${path}" target="_blank">${r.file}</a> (${fmtSize(r.size)})`;
+  out.innerHTML = `✓ Saved - <a href="${path}" target="_blank">${r.file}</a> (${fmtSize(r.size)})`;
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
