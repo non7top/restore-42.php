@@ -407,7 +407,14 @@ function selfEmbedHash(string $hash): bool
     if (!is_writable($file)) {
         return false;
     }
-    return file_put_contents($file, $updated) !== false;
+    if (file_put_contents($file, $updated) === false) {
+        return false;
+    }
+    // Without this opcache keeps serving the old hash to the next request
+    if (function_exists('opcache_invalidate')) {
+        opcache_invalidate($file, true);
+    }
+    return true;
 }
 
 function handleLogout(): void
