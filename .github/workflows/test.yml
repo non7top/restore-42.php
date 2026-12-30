@@ -37,15 +37,17 @@ jobs:
           coverage: none
 
       - name: Install mariadb-client
-        run: sudo apt-get install -y mariadb-client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mariadb-client
 
       - name: Start built-in PHP server
         run: |
           mkdir -p .restore/uploads .restore/extract .restore/backups
-          php -S 127.0.0.1:8080 restore-42.php &
+          php -c php.ini -S 127.0.0.1:8080 restore-42.php &
           sleep 1
 
-      - name: Test — auth (first run sets password)
+      - name: Test - auth (first run sets password)
         run: |
           resp=$(curl -sf -c /tmp/jar -b /tmp/jar -X POST \
             'http://127.0.0.1:8080/restore-42.php?action=login' \
@@ -53,14 +55,14 @@ jobs:
           echo "$resp"
           echo "$resp" | grep -q '"ok":true'
 
-      - name: Test — check_auth returns true
+      - name: Test - check_auth returns true
         run: |
           resp=$(curl -sf -c /tmp/jar -b /tmp/jar \
             'http://127.0.0.1:8080/restore-42.php?action=check_auth')
           echo "$resp"
           echo "$resp" | grep -q '"auth":true'
 
-      - name: Test — upload SQL file
+      - name: Test - upload SQL file
         run: |
           printf 'CREATE TABLE smoke (id INT PRIMARY KEY, v VARCHAR(50));\nINSERT INTO smoke VALUES (1,"ok");\n' \
             > /tmp/smoke.sql
@@ -70,7 +72,7 @@ jobs:
           echo "$resp"
           echo "$resp" | grep -q '"done":true'
 
-      - name: Test — multi-chunk upload assembles correct file size
+      - name: Test - multi-chunk upload assembles correct file size
         run: |
           # Create a 12 MB file (3 chunks of 5 MB + 1 of 2 MB) and upload in chunks.
           # Verifies that startup-cleanup does NOT delete in-progress chunks,
@@ -87,13 +89,14 @@ jobs:
               -F "chunk=$i" -F "chunks=$CHUNKS" \
               -F "file=@/tmp/part_$i;filename=big.bin")
             echo "chunk $i: $resp"
+            echo "$resp" | grep -q '"ok":true'
           done
           # Verify assembled size matches original
           ASSEMBLED=$(stat -c%s .restore/uploads/big.bin)
           echo "Original: $FILESIZE  Assembled: $ASSEMBLED"
           [ "$ASSEMBLED" -eq "$FILESIZE" ]
 
-      - name: Test — list_files shows uploaded file (no .chunk files)
+      - name: Test - list_files shows uploaded file (no .chunk files)
         run: |
           resp=$(curl -sf -c /tmp/jar -b /tmp/jar \
             'http://127.0.0.1:8080/restore-42.php?action=list_files')
@@ -101,7 +104,7 @@ jobs:
           echo "$resp" | grep -q 'smoke.sql'
           echo "$resp" | grep -qv '\.chunk'
 
-      - name: Test — cancel_upload cleans partial chunks
+      - name: Test - cancel_upload cleans partial chunks
         run: |
           # Simulate a leftover chunk file and verify cancel_upload removes it
           touch .restore/uploads/orphan.tar.gz.chunk0
@@ -114,7 +117,7 @@ jobs:
           [ ! -f .restore/uploads/orphan.tar.gz.chunk0 ]
           [ ! -f .restore/uploads/orphan.tar.gz.chunk1 ]
 
-      - name: Test — test_db connects to MariaDB
+      - name: Test - test_db connects to MariaDB
         run: |
           resp=$(curl -sf -c /tmp/jar -b /tmp/jar -X POST \
             'http://127.0.0.1:8080/restore-42.php?action=test_db' \
@@ -122,7 +125,7 @@ jobs:
           echo "$resp"
           echo "$resp" | grep -q '"ok":true'
 
-      - name: Test — import SQL
+      - name: Test - import SQL
         run: |
           sql_path="$(pwd)/.restore/uploads/smoke.sql"
           resp=$(curl -sf -c /tmp/jar -b /tmp/jar -X POST \
@@ -131,14 +134,14 @@ jobs:
           echo "$resp"
           echo "$resp" | grep -q '"ok":true'
 
-      - name: Verify — data in DB
+      - name: Verify - data in DB
         run: |
           result=$(mariadb -h127.0.0.1 -utestuser -ptestpass testdb \
             -e "SELECT v FROM smoke WHERE id=1;" 2>/dev/null)
           echo "$result"
           echo "$result" | grep -q 'ok'
 
-      - name: Test — HTML page renders
+      - name: Test - HTML page renders
         run: |
           resp=$(curl -sf http://127.0.0.1:8080/restore-42.php)
           echo "$resp" | grep -q 'auth-screen'
