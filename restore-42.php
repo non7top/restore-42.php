@@ -1,13 +1,13 @@
 <?php
 
 /**
- * restore-42.php — Universal PHP Restore Tool
+ * restore-42.php - Universal PHP Restore Tool
  * Single-file, Bitrix-compatible format
  * Supports: Bitrix, WordPress, MODX, Webasyst
  */
 
 define('RESTORE_VERSION', '1.0.0');
-define('STORED_PASS_HASH', ''); // self-updated on first login — do not edit this line
+define('STORED_PASS_HASH', ''); // self-updated on first login - do not edit this line
 define('WORK_DIR', __DIR__ . '/.restore');
 define('UPLOADS_DIR', WORK_DIR . '/uploads');
 define('EXTRACT_DIR', WORK_DIR . '/extract');
@@ -32,7 +32,7 @@ if (!file_exists($htFile)) {
     file_put_contents($htFile, 'Deny from all');
 }
 // Clean up chunk files abandoned for more than 1 hour (truly orphaned).
-// Do NOT delete recent chunks — they belong to an upload that is in progress.
+// Do NOT delete recent chunks - they belong to an upload that is in progress.
 foreach (glob(UPLOADS_DIR . '/*.chunk*') ?: [] as $orphan) {
     if (time() - filemtime($orphan) > 3600) {
         unlink($orphan);
@@ -138,7 +138,7 @@ function handleLogin(): void
         $written = selfEmbedHash($newHash);
         $_SESSION['ra'] = true;
         jsonOk(['first_run' => true, 'self_written' => $written,
-                'warn' => $written ? null : 'Could not write password into script file — make it writable by the web server (chmod 644).']);
+                'warn' => $written ? null : 'Could not write password into script file - make it writable by the web server (chmod 644).']);
     }
 
     if (password_verify($pw, $hash)) {
@@ -158,7 +158,7 @@ function selfEmbedHash(string $hash): bool
         "/^define\('STORED_PASS_HASH',\s*'[^']*'\);.*$/m",
         function () use ($hash, &$count): string {
             $count++;
-            return "define('STORED_PASS_HASH', '{$hash}'); // self-updated on first login — do not edit this line";
+            return "define('STORED_PASS_HASH', '{$hash}'); // self-updated on first login - do not edit this line";
         },
         $source,
         1
@@ -219,7 +219,7 @@ function handleUpload(): void
 
     if ($chunks > 1) {
         $part = UPLOADS_DIR . '/' . $name . '.chunk' . $chunk;
-        move_uploaded_file($f['tmp_name'], $part);
+        storeUpload($f, $part);
         if ($chunk + 1 >= $chunks) {
             $fp = fopen($dest, 'wb');
             for ($i = 0; $i < $chunks; $i++) {
@@ -233,8 +233,18 @@ function handleUpload(): void
         jsonOk(['chunk' => $chunk, 'done' => false]);
     }
 
-    move_uploaded_file($f['tmp_name'], $dest);
+    storeUpload($f, $dest);
     jsonOk(['file' => $name, 'size' => filesize($dest), 'done' => true]);
+}
+
+function storeUpload(array $f, string $path): void
+{
+    if ($f['error'] === UPLOAD_ERR_INI_SIZE) {
+        jsonErr('Upload exceeds upload_max_filesize (' . ini_get('upload_max_filesize') . ') on this server');
+    }
+    if ($f['error'] !== UPLOAD_ERR_OK || !move_uploaded_file($f['tmp_name'], $path)) {
+        jsonErr('Upload failed (error code ' . $f['error'] . ')');
+    }
 }
 
 function handleListFiles(): void
@@ -1138,7 +1148,7 @@ select option{background:#1a1d27}
                  ondrop="handleDrop(event)">
               <div class="icon">📁</div>
               <strong>Drop file here or click to browse</strong>
-              <p>Archive: .tar.gz, .zip, .tar — SQL: .sql, .sql.gz<br>Split parts: file.tar.gz.001 .002 …</p>
+              <p>Archive: .tar.gz, .zip, .tar - SQL: .sql, .sql.gz<br>Split parts: file.tar.gz.001 .002 …</p>
             </div>
             <input type="file" id="file-input" style="display:none" onchange="uploadFiles(this.files)">
             <div id="upload-progress" style="margin-top:12px"></div>
@@ -1219,7 +1229,7 @@ select option{background:#1a1d27}
             <div style="margin:12px 0 8px;padding:10px 12px;border-radius:6px;background:#450a0a22;border:1px solid #7f1d1d44">
               <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0">
                 <input type="checkbox" id="db-clean" style="width:auto;accent-color:#ef4444">
-                <span style="color:#fca5a5;font-size:13px;font-weight:500">⚠️ Clean database first — DROP all existing tables before import</span>
+                <span style="color:#fca5a5;font-size:13px;font-weight:500">⚠️ Clean database first - DROP all existing tables before import</span>
               </label>
             </div>
             <button class="btn btn-primary" onclick="doImportSql()" id="btn-import-sql">Import SQL</button>
@@ -1278,7 +1288,7 @@ select option{background:#1a1d27}
             <div style="font-size:48px;margin-bottom:16px">✅</div>
             <h2 style="margin-bottom:8px">Restore complete</h2>
             <p style="color:#64748b;margin-bottom:24px">Check the site, then delete <code><?= htmlspecialchars(basename(__FILE__), ENT_QUOTES) ?></code> and the <code>.restore/</code> directory.</p>
-            <button class="btn btn-danger" onclick="if(confirm('Delete <?= htmlspecialchars(basename(__FILE__), ENT_QUOTES) ?>?'))alert('Delete it manually — this tool cannot delete itself safely.')">Delete <?= htmlspecialchars(basename(__FILE__), ENT_QUOTES) ?></button>
+            <button class="btn btn-danger" onclick="if(confirm('Delete <?= htmlspecialchars(basename(__FILE__), ENT_QUOTES) ?>?'))alert('Delete it manually - this tool cannot delete itself safely.')">Delete <?= htmlspecialchars(basename(__FILE__), ENT_QUOTES) ?></button>
           </div>
         </div>
 
@@ -1341,7 +1351,7 @@ function showAuthScreen(firstRun) {
   document.getElementById('auth-screen').style.display = '';
   document.getElementById('main-app').style.display = 'none';
   document.getElementById('auth-hint').textContent = firstRun
-    ? 'First run — set a password to continue.' : 'Enter your restore password.';
+    ? 'First run - set a password to continue.' : 'Enter your restore password.';
   document.getElementById('auth-pw').focus();
 }
 
@@ -1472,7 +1482,7 @@ async function uploadFile(file) {
     fd.append('file', file.slice(c * CHUNK, (c+1) * CHUNK), file.name);
     fd.append('chunk', c); fd.append('chunks', chunks);
     let resp;
-    // 5-minute per-chunk timeout — surfaces stalls as a retryable error
+    // 5-minute per-chunk timeout - surfaces stalls as a retryable error
     const signal = AbortSignal.any
       ? AbortSignal.any([ctrl.signal, AbortSignal.timeout(5 * 60 * 1000)])
       : ctrl.signal;
@@ -1591,7 +1601,7 @@ async function doExtract() {
   if (!r.ok) {
     log.innerHTML += `<div class="log-line log-err">Error: ${r.error}</div>`; return;
   }
-  log.innerHTML += `<div class="log-line log-ok">Done — ${r.files} files extracted</div>`;
+  log.innerHTML += `<div class="log-line log-ok">Done - ${r.files} files extracted</div>`;
   if (r.nested) log.innerHTML += `<div class="log-line log-info">Nested folder detected: ${r.nested}</div>`;
 
   // Scan
@@ -1633,7 +1643,7 @@ async function testDb() {
   const r = await post('test_db', dbParams());
   const el = document.getElementById('db-test-result');
   el.innerHTML = r.ok
-    ? `<span class="alert alert-ok">Connected — MySQL ${r.version}</span>`
+    ? `<span class="alert alert-ok">Connected - MySQL ${r.version}</span>`
     : `<span class="alert alert-err">${r.error}</span>`;
 }
 
