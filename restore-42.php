@@ -291,7 +291,10 @@ function verifyBitrixAdminPassword(string $pw): bool
     $src = null;
     foreach ($candidates as $cfg) {
         $s = @file_get_contents($cfg);
-        if ($s !== false) { $src = $s; break; }
+        if ($s !== false) {
+            $src = $s;
+            break;
+        }
     }
     if ($src === null) {
         return false;
@@ -556,7 +559,9 @@ function readEmbeddedSha256(string $path): ?string
         return readSha256Zip($path);
     }
     $size = filesize($path);
-    if ($size < 72) return null;
+    if ($size < 72) {
+        return null;
+    }
     $fp = fopen($path, 'rb');
     fseek($fp, $size - 72);
     $tail = fread($fp, 72);
@@ -571,12 +576,16 @@ function verifyFileSha256(string $path): ?bool
         return verifySha256Zip($path);
     }
     $size = filesize($path);
-    if ($size < 72) return null;
+    if ($size < 72) {
+        return null;
+    }
     $fp = fopen($path, 'rb');
     fseek($fp, $size - 72);
     $tail = fread($fp, 72);
     fclose($fp);
-    if (!preg_match('/^SHA256:([a-f0-9]{64})\n$/', $tail, $m)) return null;
+    if (!preg_match('/^SHA256:([a-f0-9]{64})\n$/', $tail, $m)) {
+        return null;
+    }
     return hash_equals($m[1], streamHashBytes($path, $size - 72));
 }
 
@@ -584,14 +593,18 @@ function verifyFileSha256(string $path): ?bool
 function findZipEocd(string $path): ?array
 {
     $size = filesize($path);
-    if ($size < 22) return null;
+    if ($size < 22) {
+        return null;
+    }
     $searchLen = min(22 + 65535, $size);
     $fp = fopen($path, 'rb');
     fseek($fp, $size - $searchLen);
     $buf = fread($fp, $searchLen);
     fclose($fp);
     for ($i = strlen($buf) - 22; $i >= 0; $i--) {
-        if (substr($buf, $i, 4) !== "\x50\x4b\x05\x06") continue;
+        if (substr($buf, $i, 4) !== "\x50\x4b\x05\x06") {
+            continue;
+        }
         $cl = unpack('v', substr($buf, $i + 20, 2))[1];
         if ($i + 22 + $cl === strlen($buf)) {
             return [($size - $searchLen) + $i, $cl];
@@ -622,7 +635,9 @@ function embedSha256Zip(string $path): string
 function readSha256Zip(string $path): ?string
 {
     $eocd = findZipEocd($path);
-    if ($eocd === null || $eocd[1] < 71) return null;
+    if ($eocd === null || $eocd[1] < 71) {
+        return null;
+    }
     [$eocdOff, $cl] = $eocd;
     $fp = fopen($path, 'rb');
     fseek($fp, $eocdOff + 22);
@@ -634,13 +649,17 @@ function readSha256Zip(string $path): ?string
 function verifySha256Zip(string $path): ?bool
 {
     $eocd = findZipEocd($path);
-    if ($eocd === null || $eocd[1] < 71) return null;
+    if ($eocd === null || $eocd[1] < 71) {
+        return null;
+    }
     [$eocdOff, $cl] = $eocd;
     $fp = fopen($path, 'rb');
     fseek($fp, $eocdOff + 22);
     $comment = fread($fp, $cl);
     fclose($fp);
-    if (!preg_match('/^SHA256:([a-f0-9]{64})/', $comment, $m)) return null;
+    if (!preg_match('/^SHA256:([a-f0-9]{64})/', $comment, $m)) {
+        return null;
+    }
     return hash_equals($m[1], streamHashBytes($path, $eocdOff + 20, "\x00\x00"));
 }
 
@@ -652,7 +671,9 @@ function streamHashBytes(string $path, int $length, string $extra = ''): string
     $rem = $length;
     while ($rem > 0) {
         $buf = fread($fp, min(65536, $rem));
-        if ($buf === false || $buf === '') break;
+        if ($buf === false || $buf === '') {
+            break;
+        }
         hash_update($ctx, $buf);
         $rem -= strlen($buf);
     }
@@ -753,13 +774,20 @@ function extractZip(string $src, string $dst): array
                 // Resolve path traversal sequences without filesystem calls
                 $segments = [];
                 foreach (explode('/', str_replace('\\', '/', $name)) as $seg) {
-                    if ($seg === '' || $seg === '.') continue;
-                    if ($seg === '..') { array_pop($segments); continue; }
+                    if ($seg === '' || $seg === '.') {
+                        continue;
+                    }
+                    if ($seg === '..') {
+                        array_pop($segments);
+                        continue;
+                    }
                     $segments[] = $seg;
                 }
                 $out = $realDst . '/' . implode('/', $segments);
                 // Must remain within $dst
-                if (!str_starts_with($out, $realDst . '/')) continue;
+                if (!str_starts_with($out, $realDst . '/')) {
+                    continue;
+                }
                 if (str_ends_with($name, '/')) {
                     @mkdir($out, 0755, true);
                 } else {
@@ -842,7 +870,9 @@ function streamCopyBytes(string $src, string $dst, int $length): bool
     $rem = $length;
     while ($rem > 0) {
         $buf = fread($in, min(65536, $rem));
-        if ($buf === false || $buf === '') break;
+        if ($buf === false || $buf === '') {
+            break;
+        }
         fwrite($out, $buf);
         $rem -= strlen($buf);
     }
@@ -1044,7 +1074,9 @@ function extractDbCredentials(string $dir, string $fw): array
     switch ($fw) {
         case 'wordpress':
             $src = @file_get_contents($dir . '/wp-config.php');
-            if (!$src) break;
+            if (!$src) {
+                break;
+            }
             $map = ['DB_NAME' => 'db_name', 'DB_USER' => 'db_user', 'DB_PASSWORD' => 'db_pass', 'DB_HOST' => 'db_host'];
             foreach ($map as $const => $key) {
                 if (preg_match('/define\s*\(\s*[\'"]' . $const . '[\'"]\s*,\s*[\'"]([^\'"]*)[\'"]/', $src, $m)) {
@@ -1055,7 +1087,9 @@ function extractDbCredentials(string $dir, string $fw): array
             if (!empty($c['db_host']) && str_contains($c['db_host'], ':')) {
                 [$h, $p] = explode(':', $c['db_host'], 2);
                 $c['db_host'] = $h;
-                if (is_numeric($p)) $c['db_port'] = (int)$p;
+                if (is_numeric($p)) {
+                    $c['db_port'] = (int)$p;
+                }
             }
             break;
 
@@ -1099,7 +1133,9 @@ function extractDbCredentials(string $dir, string $fw): array
         case 'modx':
             foreach ([$dir . '/core/config/config.inc.php', $dir . '/manager/includes/config.inc.php'] as $cfg) {
                 $src = @file_get_contents($cfg);
-                if (!$src) continue;
+                if (!$src) {
+                    continue;
+                }
                 $kmap = ['database_server' => 'db_host', 'dbase' => 'db_name', 'database_user' => 'db_user', 'database_password' => 'db_pass'];
                 foreach ($kmap as $k => $out) {
                     if (preg_match('/\$' . $k . '\s*=\s*["\']([^"\']*)["\']/', $src, $m)) {
@@ -1112,7 +1148,9 @@ function extractDbCredentials(string $dir, string $fw): array
 
         case 'fslcms':
             $src = @file_get_contents($dir . '/setup.php');
-            if (!$src) break;
+            if (!$src) {
+                break;
+            }
             $map = ['DBHOST' => 'db_host', 'DBLOGIN' => 'db_user', 'DBPASSWORD' => 'db_pass', 'DBNAME' => 'db_name'];
             foreach ($map as $const => $key) {
                 if (preg_match('/define\s*\(\s*[\'"]' . $const . '[\'"]\s*,\s*[\'"]([^\'"]*)[\'"]/', $src, $m)) {
@@ -1221,7 +1259,7 @@ function getServerEnvironment(): array
             'tar'      => $bin('tar'),
             'unzip'    => $bin('unzip'),
             'mysql'    => $bin('mysql'),
-            'mysqldump'=> $bin('mysqldump'),
+            'mysqldump' => $bin('mysqldump'),
         ],
     ];
 }
@@ -1292,12 +1330,18 @@ function detectBitrixSites(array $dbCreds): array
         // points at *some* row rather than showing no badge at all.
         $matchIdx = null;
         foreach ($sites as $i => $s) {
-            if ($s['domain_matches']) { $matchIdx = $i; break; }
+            if ($s['domain_matches']) {
+                $matchIdx = $i;
+                break;
+            }
         }
         $matchedByDomain = $matchIdx !== null;
         if ($matchIdx === null) {
             foreach ($sites as $i => $s) {
-                if ($s['is_default_flag']) { $matchIdx = $i; break; }
+                if ($s['is_default_flag']) {
+                    $matchIdx = $i;
+                    break;
+                }
             }
         }
         if ($matchIdx === null && !empty($sites)) {
@@ -1483,8 +1527,8 @@ function listBackups(): array
         $out[] = [
             'timestamp' => $ts,
             'files'     => $g['files'],
-            'part_count'=> count($g['files']),
-            'total_size'=> $g['total'],
+            'part_count' => count($g['files']),
+            'total_size' => $g['total'],
             'mtime'     => $g['mtime'],
         ];
     }
@@ -1500,10 +1544,16 @@ function detectFrameworkFromSql(string $path): string
     $h  = '';
     if ($gz) {
         $g = @gzopen($path, 'r');
-        if ($g) { $h = gzread($g, 524288); gzclose($g); }
+        if ($g) {
+            $h = gzread($g, 524288);
+            gzclose($g);
+        }
     } else {
         $fp = @fopen($path, 'r');
-        if ($fp) { $h = fread($fp, 524288); fclose($fp); }
+        if ($fp) {
+            $h = fread($fp, 524288);
+            fclose($fp);
+        }
     }
 
     // Score each framework by counting distinct matching table names found.
